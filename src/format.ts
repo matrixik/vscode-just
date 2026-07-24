@@ -1,8 +1,10 @@
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 
+import * as vscode from 'vscode';
+
 import { getLogger } from './logger';
-import { getJustPath } from './utils';
+import { getJustExecutionEnv, getJustPath } from './utils';
 
 const execAsync = promisify(exec);
 const LOGGER = getLogger();
@@ -13,7 +15,10 @@ const LOGGER = getLogger();
  * @param content The justfile content to format.
  * @returns A promise that resolves to the formatted content.
  */
-export const formatJustfileTempFile = async (content: string): Promise<string> => {
+export const formatJustfileTempFile = async (
+  content: string,
+  resource?: vscode.Uri,
+): Promise<string> => {
   const fs = await import('node:fs/promises');
   const os = await import('node:os');
   const path = await import('node:path');
@@ -21,10 +26,13 @@ export const formatJustfileTempFile = async (content: string): Promise<string> =
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'vscode-just-'));
   const tmpFile = path.join(tmpDir, 'justfile');
 
+  const env = await getJustExecutionEnv(resource);
+
   try {
     await fs.writeFile(tmpFile, content, 'utf8');
     const { stdout } = await execAsync(`${getJustPath()} --dump`, {
       cwd: tmpDir,
+      env,
       maxBuffer: 10 * 1024 * 1024,
     });
     return stdout;

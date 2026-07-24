@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
 import { EXTENSION_NAME, SETTINGS } from './const';
-import { workspaceRoot } from './utils';
+import { type ExecutionEnv, workspaceRoot } from './utils';
 
 let LAUNCHER: Launcher;
 
@@ -18,10 +18,10 @@ class Launcher implements vscode.Disposable {
     this.terminals = new Set();
   }
 
-  public launch(command: string, args: string[]) {
+  public launch(command: string, args: string[], env: ExecutionEnv) {
     const terminalOptions: vscode.TerminalOptions = {
       name: command,
-      env: process.env,
+      env,
       cwd: workspaceRoot(),
     };
 

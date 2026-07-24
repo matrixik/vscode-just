@@ -17,7 +17,10 @@ export const activate = (context: vscode.ExtensionContext) => {
         document: vscode.TextDocument,
       ): Promise<vscode.TextEdit[] | undefined> {
         try {
-          const formattedText = await formatJustfileTempFile(document.getText());
+          const formattedText = await formatJustfileTempFile(
+            document.getText(),
+            document.uri,
+          );
           const fullRange = new vscode.Range(0, 0, document.lineCount, 0);
           return [vscode.TextEdit.replace(fullRange, formattedText)];
         } catch (error) {

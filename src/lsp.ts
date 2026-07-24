@@ -8,7 +8,12 @@ import {
 
 import { EXTENSION_NAME, SETTINGS } from './const';
 import { getLogger } from './logger';
-import { workspaceRoot } from './utils';
+import {
+  type ExecutionEnv,
+  getJustExecutionEnv,
+  workspaceRoot,
+  workspaceRootUri,
+} from './utils';
 
 const LOGGER = getLogger();
 
@@ -16,8 +21,9 @@ let client: LanguageClient | undefined;
 
 export const createLanguageClient = async (): Promise<LanguageClient | null> => {
   const lspPath = getLspPath();
+  const env = await getJustExecutionEnv(workspaceRootUri());
 
-  const isAvailable = await checkLspAvailability(lspPath);
+  const isAvailable = await checkLspAvailability(lspPath, env);
   if (!isAvailable) {
     LOGGER.warning(`Just LSP binary not found at path: ${lspPath}.`);
     vscode.window
@@ -41,6 +47,7 @@ export const createLanguageClient = async (): Promise<LanguageClient | null> => 
     args: [],
     options: {
       cwd: workspaceRoot(),
+      env,
     },
   };
 
@@ -79,11 +86,12 @@ export const stopLanguageClient = async (): Promise<void> => {
   }
 };
 
-const checkLspAvailability = (lspPath: string): Promise<boolean> => {
+const checkLspAvailability = (lspPath: string, env: ExecutionEnv): Promise<boolean> => {
   return new Promise((resolve) => {
     const process = spawn(lspPath, ['--version'], {
       stdio: 'ignore',
       cwd: workspaceRoot(),
+      env,
     });
 
     process.on('close', (code: number) => {
@@ -101,7 +109,6 @@ const checkLspAvailability = (lspPath: string): Promise<boolean> => {
 };
 
 const getLspPath = (): string => {
-  // TODO: support bundled LSP binary
   return (
     (vscode.workspace
       .getConfiguration(EXTENSION_NAME)

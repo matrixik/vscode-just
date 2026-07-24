@@ -7,7 +7,13 @@ import { EXTENSION_NAME, SETTINGS } from './const';
 import { getLauncher } from './launcher';
 import { getLogger } from './logger';
 import { RecipeParameterKind, RecipeParsed, RecipeResponse } from './types';
-import { getJustPath, workspaceRoot } from './utils';
+import {
+  type ExecutionEnv,
+  getJustExecutionEnv,
+  getJustPath,
+  workspaceRoot,
+  workspaceRootUri,
+} from './utils';
 
 const LOGGER = getLogger();
 
@@ -23,7 +29,7 @@ export const runRecipeCommand = async () => {
   const args = await getRecipeArgs(recipeToRun);
   if (args === undefined) return;
 
-  runRecipe(recipeToRun, yargsParser(args));
+  await runRecipe(recipeToRun, yargsParser(args));
 };
 
 const selectRecipe = async (
@@ -54,8 +60,9 @@ const getRecipeArgs = async (recipe: RecipeParsed): Promise<string | undefined> 
 
 const getRecipes = async (): Promise<RecipeParsed[]> => {
   const cmd = `${getJustPath()} --dump --dump-format=json`;
+  const env = await getJustExecutionEnv(workspaceRootUri());
   try {
-    const { stdout, stderr } = await asyncExec(cmd, { cwd: workspaceRoot() });
+    const { stdout, stderr } = await asyncExec(cmd, { cwd: workspaceRoot(), env });
 
     if (stderr) {
       vscode.window.showErrorMessage('Failed to fetch recipes.');
@@ -110,22 +117,20 @@ const runRecipe = async (recipe: RecipeParsed, optionalArgs: yargsParser.Argumen
   const args = [recipe.name, ...optionalArgs._.map(String)];
 
   LOGGER.info(`Running recipe: ${recipe.name} with args: ${args.join(' ')}`);
+  const env = await getJustExecutionEnv(workspaceRootUri());
   if (vscode.workspace.getConfiguration(EXTENSION_NAME).get(SETTINGS.runInTerminal)) {
-    getLauncher().launch(getJustPath(), args);
+    getLauncher().launch(getJustPath(), args, env);
   } else {
-    runRecipeInBackground(args);
+    runRecipeInBackground(args, env);
   }
 };
 
-const runRecipeInBackground = async (args: string[]) => {
-  const childProcess = spawn(getJustPath(), args, { cwd: workspaceRoot() });
+const runRecipeInBackground = async (args: string[], env: ExecutionEnv) => {
+  const childProcess = spawn(getJustPath(), args, { cwd: workspaceRoot(), env });
   childProcess.stdout.on('data', (data: string) => {
     LOGGER.info(data);
   });
   childProcess.stderr.on('data', (data: string) => {
-    // TODO: successfully run recipes also log to stderr
-    // so treat everything as info for now
     LOGGER.info(data);
-    // showErrorWithLink('Error running recipe.');
   });
 };
